@@ -11,7 +11,7 @@ class ChessGame:
 
   def play(self):
     while not self.board.board.is_game_over():
-      print("\nCurrent Board:")
+      print("\Board after {} move:")
       print(self.board)
       if self.mode == "solve" or self.board.board.turn != self.human_color:
         self._engine_turn()
