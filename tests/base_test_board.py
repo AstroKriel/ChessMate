@@ -13,8 +13,8 @@ class BaseTestBoard(unittest.TestCase):
   def setUp(self):
     self.empty_board = [
       [
-          "-"
-          for _ in range(8)
+        "-"
+        for _ in range(8)
       ] for _ in range(8)
     ]
 
