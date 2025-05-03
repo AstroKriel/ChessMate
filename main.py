@@ -3,7 +3,7 @@ from chessmate import game
 
 
 def main():
-  matrix = [
+  board = [
     [ "#", "#", "#", "#", "#", "#", "#", "#" ],
     [ "#", "#", "#", "#", "#", "#", "#", "#" ],
     [ "#", "#", "#", "#", "#", "#", "#", "#" ],
@@ -18,7 +18,7 @@ def main():
     color = input("Play as (w/b): ").lower()
     human_color = chess.WHITE if color == "w" else chess.BLACK
   else: human_color = None
-  chess_game = game.ChessGame(matrix, human_color, mode)
+  chess_game = game.ChessGame(board, human_color, mode)
   chess_game.play()
 
 

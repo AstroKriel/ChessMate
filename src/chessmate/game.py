@@ -1,11 +1,18 @@
+## ###############################################################
+## DEPENDENCIES
+## ###############################################################
 import time
 import chess
 import random
 from . import board
 
+
+## ###############################################################
+## MANAGE CHESS GAME
+## ###############################################################
 class ChessGame:
-  def __init__(self, matrix, human_color=chess.WHITE, mode="play"):
-    self.board = board.CustomBoard(matrix)
+  def __init__(self, board, human_color=chess.WHITE, mode="play"):
+    self.board = board.CustomBoard(board)
     self.human_color = human_color
     self.mode = mode
 
@@ -44,4 +51,4 @@ class ChessGame:
     print("Result:", self.board.board.result())
 
 
-## end
+## END OF MODULE

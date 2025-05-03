@@ -1,9 +1,41 @@
+## ###############################################################
+## DEPENDENCIES
+## ###############################################################
 import chess
-from . import utils
 
+
+## ###############################################################
+## HELPER FUNCTION
+## ###############################################################
+def board_to_fen(board):
+  """Convert a board with "-" (empty) and "#" (wall) to FEN and wall positions"""
+  fen_rows = []
+  walls = set()
+  for rank_idx, row in enumerate(board):
+    fen_parts = []
+    empty_count = 0
+    for file_idx, cell in enumerate(row):
+      if cell == "-":
+        empty_count += 1
+      elif cell == "#":
+        walls.add(chess.square(file_idx, 7 - rank_idx))
+        empty_count += 1
+      else:
+        if empty_count > 0:
+          fen_parts.append(str(empty_count))
+          empty_count = 0
+        fen_parts.append(cell)
+    if empty_count > 0: fen_parts.append(str(empty_count))
+    fen_rows.append("".join(fen_parts))
+  return "/".join(fen_rows) + " w - - 0 1", walls
+
+
+## ###############################################################
+## CUSTOM BOARD CLASS
+## ###############################################################
 class CustomBoard:
-  def __init__(self, matrix):
-    self.fen, self.walls = utils.matrix_to_fen_and_walls(matrix)
+  def __init__(self, board):
+    self.fen, self.walls = board_to_fen(board)
     self.board = chess.Board(self.fen)
     
   def is_wall(self, square):
@@ -57,4 +89,4 @@ class CustomBoard:
     return "\n".join(lines)
 
 
-## end
+## END OF MODULE
