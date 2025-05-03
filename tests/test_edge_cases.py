@@ -20,27 +20,27 @@ class TestEdgeCases(BaseTestBoard):
 
   def test_wall_on_promotion_rank(self):
     board = [row[:] for row in self.empty_board]
-    board[0][4] = "#" # Wall at e8
+    board[0][4] = "#" # wall at e8
     board = self.create_board(board)
     board.board.set_piece_at(chess.E7, chess.Piece(chess.PAWN, chess.WHITE))
-    move = chess.Move.from_uci("e7e8q") # Try to promote
+    move = chess.Move.from_uci("e7e8q") # try to promote
     board.board.turn = chess.WHITE
     self.assertNotIn(move, board.generate_legal_moves())
 
   def test_wall_as_starting_square_invalid(self):
     board = [row[:] for row in self.empty_board]
-    board[7][4] = "#" # Wall at e1 (where king starts)
+    board[7][4] = "#" # wall at e1 (where king starts)
     board = self.create_board(board)
     ## normally the king is there, but here it should be wall
     piece = board.board.piece_at(chess.E1)
-    self.assertIsNone(piece) # Nothing should be there, because wall replaces it visually
+    self.assertIsNone(piece) # nothing should be there, because wall replaces it visually
 
   def test_king_cannot_move_into_check_through_wall(self):
     board = [
       ["-", "-", "-", "-", "-", "-", "-", "-"],
       ["-", "-", "-", "-", "-", "-", "-", "-"],
       ["-", "-", "-", "-", "r", "-", "-", "-"],
-      ["-", "-", "-", "#", "-", "-", "-", "-"], # Wall blocks rook
+      ["-", "-", "-", "#", "-", "-", "-", "-"], # wall blocks rook
       ["-", "-", "-", "-", "K", "-", "-", "-"],
       ["-", "-", "-", "-", "-", "-", "-", "-"],
       ["-", "-", "-", "-", "-", "-", "-", "-"],
@@ -55,7 +55,7 @@ class TestEdgeCases(BaseTestBoard):
   def test_castling_blocked_by_wall(self):
     board = [
       ["r", "-", "-", "-", "k", "-", "-", "r"],
-      ["#", "-", "-", "-", "-", "-", "-", "#"], # Walls on b1 and g1
+      ["#", "-", "-", "-", "-", "-", "-", "#"], # walls on b1 and g1
       ["-", "-", "-", "-", "-", "-", "-", "-"],
       ["-", "-", "-", "-", "-", "-", "-", "-"],
       ["-", "-", "-", "-", "-", "-", "-", "-"],
