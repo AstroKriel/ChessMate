@@ -5,6 +5,7 @@
 ##
 
 ## stdlib
+import threading
 from dataclasses import dataclass
 from dataclasses import field
 from importlib import resources
@@ -32,15 +33,16 @@ Rect: TypeAlias = pygame.Rect
 ## --- layout
 CELL_SIZE: int = 64
 BOARD_PIXELS: int = CELL_SIZE * encode_position.GRID_SIZE
-BOARD_ORIGIN_X: int = 32
-BOARD_ORIGIN_Y: int = 32
+LABEL_GUTTER: int = 22  ## space reserved around the board for rank/file labels
+BOARD_ORIGIN_X: int = 16 + LABEL_GUTTER
+BOARD_ORIGIN_Y: int = 16 + LABEL_GUTTER
 
-PALETTE_ORIGIN_X: int = BOARD_ORIGIN_X + BOARD_PIXELS + 16
+PALETTE_ORIGIN_X: int = BOARD_ORIGIN_X + BOARD_PIXELS + LABEL_GUTTER + 8
 PALETTE_ORIGIN_Y: int = BOARD_ORIGIN_Y
 PALETTE_CELL_SIZE: int = 56
 PALETTE_COLS: int = 2
 
-CONTROLS_ORIGIN_Y: int = BOARD_ORIGIN_Y + BOARD_PIXELS + 16
+CONTROLS_ORIGIN_Y: int = BOARD_ORIGIN_Y + BOARD_PIXELS + LABEL_GUTTER + 8
 CONTROLS_HEIGHT: int = 44
 STATUS_ORIGIN_Y: int = CONTROLS_ORIGIN_Y + CONTROLS_HEIGHT + 8
 STATUS_HEIGHT: int = 36
@@ -61,12 +63,13 @@ COLOUR_BUTTON: Color = (80, 80, 90)
 COLOUR_BUTTON_HOVER: Color = (110, 110, 125)
 COLOUR_BUTTON_TEXT: Color = (235, 235, 235)
 COLOUR_SELECTED_OUTLINE: Color = (100, 200, 255)
-COLOUR_HIGHLIGHT_FROM: Color = (255, 220, 80)
-COLOUR_HIGHLIGHT_TO: Color = (120, 220, 120)
+COLOUR_HIGHLIGHT_FROM: Color = (100, 149, 237)  ## cornflowerblue
+COLOUR_HIGHLIGHT_TO: Color = (65, 105, 225)     ## royalblue
 COLOUR_WHITE_PIECE: Color = (250, 250, 250)
 COLOUR_BLACK_PIECE: Color = (20, 20, 25)
 COLOUR_STATUS_TEXT: Color = (220, 220, 220)
 COLOUR_STATUS_ERROR: Color = (240, 130, 130)
+COLOUR_BOARD_LABEL: Color = (170, 170, 175)
 
 ## --- Unicode chess pieces (U+2654 .. U+265F); bundled DejaVu Sans renders them.
 _PIECE_GLYPHS: dict[str, str] = {
@@ -115,6 +118,8 @@ class _GuiState:
     pv_step_index: int
     status_message: str
     is_error: bool
+    solve_thread: threading.Thread | None = None
+    cancel_event: threading.Event = field(default_factory=threading.Event)
     button_rects: dict[str, Rect] = field(default_factory=dict)
     palette_rects: dict[str, Rect] = field(default_factory=dict)
 
@@ -127,20 +132,16 @@ def _make_initial_state() -> _GuiState:
         mate_in=_DEFAULT_MATE_IN,
         principal_variation=None,
         pv_step_index=0,
-        status_message="left-click to place; right-click to remove; press SOLVE when ready.",
+        status_message="left-click to place; right-click to erase; press SOLVE when ready.",
         is_error=False,
     )
 
 
 def _make_default_grid() -> encode_position.Grid:
-    grid = [
+    return [
         [encode_position.EMPTY_CELL] * encode_position.GRID_SIZE
         for _ in range(encode_position.GRID_SIZE)
     ]
-    ## kings only — provides a valid starting position the user can build from.
-    grid[0][4] = "k"  ## e8
-    grid[7][4] = "K"  ## e1
-    return grid
 
 
 ##
@@ -214,6 +215,10 @@ def _draw_frame(
         piece_font=piece_font,
         last_move=last_move,
     )
+    _draw_board_labels(
+        screen=screen,
+        text_font=text_font,
+    )
     _draw_palette(
         screen=screen,
         state=state,
@@ -279,6 +284,60 @@ def _highlight_cells_for(
         from_cell: COLOUR_HIGHLIGHT_FROM,
         to_cell: COLOUR_HIGHLIGHT_TO,
     }
+
+
+def _draw_board_labels(
+    *,
+    screen: pygame.Surface,
+    text_font: pygame.font.Font,
+) -> None:
+    """Draw file letters above/below and rank numbers left/right of the board."""
+    top_y = BOARD_ORIGIN_Y - LABEL_GUTTER // 2
+    bottom_y = BOARD_ORIGIN_Y + BOARD_PIXELS + LABEL_GUTTER // 2
+    left_x = BOARD_ORIGIN_X - LABEL_GUTTER // 2
+    right_x = BOARD_ORIGIN_X + BOARD_PIXELS + LABEL_GUTTER // 2
+    for file_index in range(encode_position.GRID_SIZE):
+        file_letter = chr(ord("a") + file_index)
+        centre_x = BOARD_ORIGIN_X + file_index * CELL_SIZE + CELL_SIZE // 2
+        _blit_label(
+            screen=screen,
+            text_font=text_font,
+            text=file_letter,
+            centre=(centre_x, top_y),
+        )
+        _blit_label(
+            screen=screen,
+            text_font=text_font,
+            text=file_letter,
+            centre=(centre_x, bottom_y),
+        )
+    for rank_row in range(encode_position.GRID_SIZE):
+        rank_number = str(encode_position.GRID_SIZE - rank_row)
+        centre_y = BOARD_ORIGIN_Y + rank_row * CELL_SIZE + CELL_SIZE // 2
+        _blit_label(
+            screen=screen,
+            text_font=text_font,
+            text=rank_number,
+            centre=(left_x, centre_y),
+        )
+        _blit_label(
+            screen=screen,
+            text_font=text_font,
+            text=rank_number,
+            centre=(right_x, centre_y),
+        )
+
+
+def _blit_label(
+    *,
+    screen: pygame.Surface,
+    text_font: pygame.font.Font,
+    text: str,
+    centre: tuple[int, int],
+) -> None:
+    text_surface = text_font.render(text, True, COLOUR_BOARD_LABEL)
+    text_rect = text_surface.get_rect(center=centre)
+    screen.blit(text_surface, text_rect)
 
 
 def _square_colour(
@@ -410,12 +469,14 @@ def _draw_palette_cell(
     if is_selected:
         pygame.draw.rect(screen, COLOUR_SELECTED_OUTLINE, rect, width=3)
     if character == encode_position.EMPTY_CELL:
-        label_surface = text_font.render("remove", True, COLOUR_BUTTON_TEXT)
+        label_surface = text_font.render("erase", True, COLOUR_BUTTON_TEXT)
         label_rect = label_surface.get_rect(center=rect.center)
         screen.blit(label_surface, label_rect)
         return
     if character == encode_position.WALL_CELL:
-        _draw_wall_cross(screen=screen, rect=rect)
+        label_surface = text_font.render("wall", True, COLOUR_BUTTON_TEXT)
+        label_rect = label_surface.get_rect(center=rect.center)
+        screen.blit(label_surface, label_rect)
         return
     _draw_piece_glyph(
         screen=screen,
@@ -454,16 +515,24 @@ def _build_button_specs(
     state: _GuiState,
 ) -> list[tuple[str, str, int]]:
     side_label = "side: white" if state.side_to_move == encode_position.Side.WHITE else "side: black"
+    solve_label = "cancel" if _is_solving(state=state) else "SOLVE"
     return [
         ("toggle_side", side_label, 110),
         ("mate_in_dec", "−", 36),
         ("mate_in_show", f"mate in: {state.mate_in}", 110),
         ("mate_in_inc", "+", 36),
-        ("solve", "SOLVE", 80),
+        ("solve", solve_label, 80),
         ("clear", "reset", 60),
         ("step_back", "<<", 48),
         ("step_forward", ">>", 48),
     ]
+
+
+def _is_solving(
+    *,
+    state: _GuiState,
+) -> bool:
+    return state.solve_thread is not None and state.solve_thread.is_alive()
 
 
 def _draw_status(
@@ -548,7 +617,10 @@ def _on_control_click(
         state.mate_in = min(_MAX_MATE_IN, state.mate_in + 1)
         return
     if button_id == "solve":
-        _run_solver(state=state)
+        if _is_solving(state=state):
+            state.cancel_event.set()
+            return
+        _start_solver_thread(state=state)
         return
     if button_id == "clear":
         state.grid = _make_default_grid()
@@ -574,7 +646,7 @@ def _exit_solution_view(
     state.pv_step_index = 0
 
 
-def _run_solver(
+def _start_solver_thread(
     *,
     state: _GuiState,
 ) -> None:
@@ -589,20 +661,54 @@ def _run_solver(
         state.status_message = f"invalid position: {error}"
         state.is_error = True
         return
+    state.cancel_event.clear()
+    state.status_message = "thinking... (click cancel to stop)"
+    state.is_error = False
+    state.principal_variation = None
+    state.pv_step_index = 0
     search_plies = 2 * state.mate_in - 1
+    state.solve_thread = threading.Thread(
+        target=_solve_in_background,
+        kwargs={
+            "state": state,
+            "board": board,
+            "plies": search_plies,
+            "mate_in": state.mate_in,
+        },
+        daemon=True,
+    )
+    state.solve_thread.start()
+
+
+def _solve_in_background(
+    *,
+    state: _GuiState,
+    board: make_board.WallBoard,
+    plies: int,
+    mate_in: int,
+) -> None:
     try:
         principal_variation = solve_puzzle.solve_mate_in(
             board=board,
-            plies=search_plies,
+            plies=plies,
+            should_cancel=state.cancel_event.is_set,
         )
-    except ValueError as error:
-        state.status_message = f"solver error: {error}"
+    except Exception as error:  # noqa: BLE001 - defensive; thread must not crash silently
+        state.principal_variation = None
+        state.pv_step_index = 0
+        state.status_message = f"solver crashed: {error}"
         state.is_error = True
+        return
+    if state.cancel_event.is_set():
+        state.principal_variation = None
+        state.pv_step_index = 0
+        state.status_message = "search cancelled."
+        state.is_error = False
         return
     if principal_variation is None:
         state.principal_variation = None
         state.pv_step_index = 0
-        state.status_message = f"no forced mate in {state.mate_in} moves."
+        state.status_message = f"no forced mate in {mate_in} moves."
         state.is_error = False
         return
     state.principal_variation = principal_variation
@@ -613,6 +719,18 @@ def _run_solver(
         f"mate in {full_moves}: {pv_text}  |  use << / >> to step."
     )
     state.is_error = False
+
+
+def _reap_finished_solver_thread(
+    *,
+    state: _GuiState,
+) -> None:
+    if state.solve_thread is None:
+        return
+    if state.solve_thread.is_alive():
+        return
+    state.solve_thread.join()
+    state.solve_thread = None
 
 
 ##
@@ -639,7 +757,7 @@ def launch() -> None:
     pygame.display.set_caption("ChessMate")
     screen = pygame.display.set_mode((WINDOW_WIDTH, WINDOW_HEIGHT))
     piece_font = _load_bundled_font(size=CELL_SIZE - 10)
-    text_font = _load_bundled_font(size=18)
+    text_font = _load_bundled_font(size=14)
     clock = pygame.time.Clock()
     state = _make_initial_state()
     while True:
@@ -656,6 +774,7 @@ def launch() -> None:
             text_font=text_font,
         )
         pygame.display.flip()
+        _reap_finished_solver_thread(state=state)
         _ = clock.tick(FPS)
 
 ## } MODULE
