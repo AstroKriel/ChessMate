@@ -120,7 +120,7 @@ class TestSolvePuzzle_MateInTwo(unittest.TestCase):
         self.assertIsNotNone(
             principal_variation,
         )
-        assert principal_variation is not None  ## for the type checker
+        assert principal_variation is not None  # for the type checker
         self.assertEqual(
             len(principal_variation),
             3,

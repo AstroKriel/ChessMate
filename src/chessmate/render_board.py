@@ -13,8 +13,8 @@ from . import make_board
 ##
 
 _ANSI_RESET: str = "\033[0m"
-_ANSI_FROM_BG: str = "\033[43m"  ## yellow background for the from-square
-_ANSI_TO_BG: str = "\033[42m"    ## green background for the to-square
+_ANSI_FROM_BG: str = "\033[43m"  # yellow background for the from-square
+_ANSI_TO_BG: str = "\033[42m"  # green background for the to-square
 
 _DISPLAY_EMPTY: str = "."
 _DISPLAY_WALL: str = "#"

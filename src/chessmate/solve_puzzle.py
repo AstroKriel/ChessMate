@@ -38,8 +38,8 @@ _PIECE_VALUES: dict[str, int] = {
 
 ## transposition-table bound kinds.
 _BOUND_EXACT: int = 0
-_BOUND_UPPER: int = -1  ## search failed low; stored score is an upper bound on the true score
-_BOUND_LOWER: int = +1  ## search failed high (beta cutoff); stored score is a lower bound
+_BOUND_UPPER: int = -1  # search failed low; stored score is an upper bound on the true score
+_BOUND_LOWER: int = +1  # search failed high (beta cutoff); stored score is a lower bound
 
 ##
 ## === PROGRESS
@@ -52,11 +52,11 @@ class SearchProgress:
     observer (e.g. the GUI) without locking — int and list slot writes are
     atomic under the CPython GIL, so transient skew is harmless for display.
     """
-    target_depth: int = 0           ## the deepest depth this search will reach
-    current_depth: int = 0          ## the depth currently being searched
-    completed_depth: int = 0        ## the deepest depth fully completed so far
-    nodes: int = 0                  ## negamax nodes visited (cumulative across depths)
-    best_score: int | None = None   ## best score from the last completed depth, side-to-move POV
+    target_depth: int = 0  # the deepest depth this search will reach
+    current_depth: int = 0  # the depth currently being searched
+    completed_depth: int = 0  # the deepest depth fully completed so far
+    nodes: int = 0  # negamax nodes visited (cumulative across depths)
+    best_score: int | None = None  # best score from the last completed depth, side-to-move POV
     best_principal_variation: list[str] = field(default_factory=list)
 
 
@@ -191,10 +191,10 @@ def _iterative_deepening(
 
 @dataclass
 class _TTEntry:
-    depth: int                  ## remaining-depth this entry was searched to
-    score: int                  ## score from the side-to-move's perspective at that position
-    bound: int                  ## `_BOUND_EXACT` / `_BOUND_LOWER` / `_BOUND_UPPER`
-    best_move: str | None       ## best move found, used for PV reconstruction and move ordering
+    depth: int  # remaining-depth this entry was searched to
+    score: int  # score from the side-to-move's perspective at that position
+    bound: int  # `_BOUND_EXACT` / `_BOUND_LOWER` / `_BOUND_UPPER`
+    best_move: str | None  # best move found, used for PV reconstruction and move ordering
 
 
 def _reconstruct_principal_variation(

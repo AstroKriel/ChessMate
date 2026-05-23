@@ -29,19 +29,19 @@ extraPaths = ["src"]
 
 ## --- rules to enforce
 reportMissingImports = true
-reportMissingTypeStubs = false  ## pyffish ships no stubs
+reportMissingTypeStubs = false  # pyffish ships no stubs
 
 ## --- rules to suppress
-reportUnknownMemberType = "none"  ## cascade from untyped pyffish
-reportUnknownVariableType = "none"  ## cascade from untyped pyffish
-reportUnknownArgumentType = "none"  ## cascade from untyped pyffish
-reportAny = "none"  ## noisy cascade of the above
-reportExplicitAny = "none"  ## pyffish return types include Any
-reportImplicitOverride = "none"  ## too verbose to require @override on every override
-reportUnusedCallResult = "none"  ## ensure_*/check_* are called for side effects
-reportPrivateUsage = "none"  ## tests legitimately access private members
-reportImportCycles = "none"  ## re-exports in __init__.py create benign static cycles
-reportUnnecessaryComparison = "none"  ## pygame stubs disagree with runtime nullability
+reportUnknownMemberType = "none"  # cascade from untyped pyffish
+reportUnknownVariableType = "none"  # cascade from untyped pyffish
+reportUnknownArgumentType = "none"  # cascade from untyped pyffish
+reportAny = "none"  # noisy cascade of the above
+reportExplicitAny = "none"  # pyffish return types include Any
+reportImplicitOverride = "none"  # too verbose to require @override on every override
+reportUnusedCallResult = "none"  # ensure_*/check_* are called for side effects
+reportPrivateUsage = "none"  # tests legitimately access private members
+reportImportCycles = "none"  # re-exports in __init__.py create benign static cycles
+reportUnnecessaryComparison = "none"  # pygame stubs disagree with runtime nullability
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

@@ -35,7 +35,7 @@ Rect: TypeAlias = pygame.Rect
 ## --- layout
 CELL_SIZE: int = 64
 BOARD_PIXELS: int = CELL_SIZE * encode_position.GRID_SIZE
-LABEL_GUTTER: int = 22  ## space reserved around the board for rank/file labels
+LABEL_GUTTER: int = 22  # space reserved around the board for rank/file labels
 BOARD_ORIGIN_X: int = 16 + LABEL_GUTTER
 BOARD_ORIGIN_Y: int = 16 + LABEL_GUTTER
 
@@ -65,8 +65,8 @@ COLOUR_BUTTON: Color = (80, 80, 90)
 COLOUR_BUTTON_HOVER: Color = (110, 110, 125)
 COLOUR_BUTTON_TEXT: Color = (235, 235, 235)
 COLOUR_SELECTED_OUTLINE: Color = (100, 200, 255)
-COLOUR_HIGHLIGHT_FROM: Color = (100, 149, 237)  ## cornflowerblue
-COLOUR_HIGHLIGHT_TO: Color = (65, 105, 225)     ## royalblue
+COLOUR_HIGHLIGHT_FROM: Color = (100, 149, 237)  # cornflowerblue
+COLOUR_HIGHLIGHT_TO: Color = (65, 105, 225)  # royalblue
 COLOUR_WHITE_PIECE: Color = (250, 250, 250)
 COLOUR_BLACK_PIECE: Color = (20, 20, 25)
 COLOUR_STATUS_TEXT: Color = (220, 220, 220)
