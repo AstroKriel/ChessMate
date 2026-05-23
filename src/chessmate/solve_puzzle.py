@@ -4,6 +4,9 @@
 ## === DEPENDENCIES
 ##
 
+## stdlib
+from collections.abc import Callable
+
 ## local
 from . import encode_position
 from . import make_board
@@ -28,6 +31,14 @@ _PIECE_VALUES: dict[str, int] = {
 }
 
 ##
+## === CANCELLATION
+##
+
+class _SearchCancelled(Exception):
+    """Raised inside `_negamax` when the optional `should_cancel` callback returns `True`."""
+
+
+##
 ## === VALIDATION
 ##
 
@@ -50,22 +61,27 @@ def solve_mate_in(
     board: make_board.WallBoard,
     *,
     plies: int,
+    should_cancel: Callable[[], bool] | None = None,
 ) -> list[str] | None:
     """
     Search for a forced mate within `plies` half-moves.
 
     Returns the principal variation (a list of UCI moves) when a forced mate
     exists for the side to move; returns `None` when no forced mate is found
-    within the budget.
+    within the budget or when `should_cancel` returns `True` during the search.
     """
     ensure_positive_plies(plies=plies)
-    score, principal_variation = _negamax(
-        board=board,
-        depth=plies,
-        alpha=-MATE_SCORE,
-        beta=MATE_SCORE,
-        ply=0,
-    )
+    try:
+        score, principal_variation = _negamax(
+            board=board,
+            depth=plies,
+            alpha=-MATE_SCORE,
+            beta=MATE_SCORE,
+            ply=0,
+            should_cancel=should_cancel,
+        )
+    except _SearchCancelled:
+        return None
     if score >= MATE_SCORE - plies:
         return principal_variation
     return None
@@ -75,16 +91,21 @@ def solve_best_line(
     board: make_board.WallBoard,
     *,
     depth: int,
+    should_cancel: Callable[[], bool] | None = None,
 ) -> tuple[int, list[str]]:
-    """Run alpha-beta negamax to `depth` plies; return `(score, principal_variation)` from the side-to-move's perspective."""
+    """Run alpha-beta negamax to `depth` plies; return `(score, principal_variation)` from the side-to-move's perspective; returns `(0, [])` if cancelled mid-search."""
     ensure_positive_plies(plies=depth)
-    return _negamax(
-        board=board,
-        depth=depth,
-        alpha=-MATE_SCORE,
-        beta=MATE_SCORE,
-        ply=0,
-    )
+    try:
+        return _negamax(
+            board=board,
+            depth=depth,
+            alpha=-MATE_SCORE,
+            beta=MATE_SCORE,
+            ply=0,
+            should_cancel=should_cancel,
+        )
+    except _SearchCancelled:
+        return 0, []
 
 
 ##
@@ -98,7 +119,10 @@ def _negamax(
     alpha: int,
     beta: int,
     ply: int,
+    should_cancel: Callable[[], bool] | None = None,
 ) -> tuple[int, list[str]]:
+    if should_cancel is not None and should_cancel():
+        raise _SearchCancelled()
     if board.is_checkmate:
         return -MATE_SCORE + ply, []
     if board.is_stalemate:
@@ -115,6 +139,7 @@ def _negamax(
             alpha=-beta,
             beta=-alpha,
             ply=ply + 1,
+            should_cancel=should_cancel,
         )
         score = -child_score
         if score > best_score:
