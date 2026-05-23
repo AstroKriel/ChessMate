@@ -6,6 +6,7 @@
 
 ## stdlib
 import threading
+import time
 from dataclasses import dataclass
 from dataclasses import field
 from importlib import resources
@@ -17,6 +18,7 @@ import pygame
 ## local
 from . import encode_position
 from . import make_board
+from . import session_log
 from . import solve_puzzle
 
 ##
@@ -101,6 +103,9 @@ _PALETTE_CHARACTERS: list[str] = [
 ## --- bundled font (covers Latin text + Unicode chess pieces; ships with the package)
 _BUNDLED_FONT_NAME: str = "DejaVuSans.ttf"
 
+## icon glyphs fill the cell; letter glyphs render at ~75% of `CELL_SIZE`.
+_LETTER_FONT_SIZE: int = int(CELL_SIZE * 0.65)
+
 _DEFAULT_MATE_IN: int = 2
 _MAX_MATE_IN: int = 10
 
@@ -118,8 +123,11 @@ class _GuiState:
     pv_step_index: int
     status_message: str
     is_error: bool
+    use_letter_pieces: bool = False
     solve_thread: threading.Thread | None = None
     cancel_event: threading.Event = field(default_factory=threading.Event)
+    solve_progress: solve_puzzle.SearchProgress | None = None
+    session_logger: session_log.SessionLogger | None = None
     button_rects: dict[str, Rect] = field(default_factory=dict)
     palette_rects: dict[str, Rect] = field(default_factory=dict)
 
@@ -148,18 +156,43 @@ def _make_default_grid() -> encode_position.Grid:
 ## === COORDINATE HELPERS
 ##
 
+def _grid_to_screen(
+    *,
+    side_to_move: encode_position.Side,
+    rank_index: int,
+    file_index: int,
+) -> tuple[int, int]:
+    """
+    Convert grid (rank_index, file_index) — where rank_index 0 is rank 8 and
+    file_index 0 is file `a` — into on-screen (row, col). When black is to
+    move, the board flips 180° so the mover's first rank is at the bottom.
+    """
+    if side_to_move == encode_position.Side.BLACK:
+        return (
+            encode_position.GRID_SIZE - 1 - rank_index,
+            encode_position.GRID_SIZE - 1 - file_index,
+        )
+    return rank_index, file_index
+
+
 def _grid_cell_at_pixel(
     *,
     pixel_x: int,
     pixel_y: int,
+    side_to_move: encode_position.Side,
 ) -> tuple[int, int] | None:
     if not (BOARD_ORIGIN_X <= pixel_x < BOARD_ORIGIN_X + BOARD_PIXELS):
         return None
     if not (BOARD_ORIGIN_Y <= pixel_y < BOARD_ORIGIN_Y + BOARD_PIXELS):
         return None
-    file_index = (pixel_x - BOARD_ORIGIN_X) // CELL_SIZE
-    rank_index = (pixel_y - BOARD_ORIGIN_Y) // CELL_SIZE
-    return rank_index, file_index
+    screen_col = (pixel_x - BOARD_ORIGIN_X) // CELL_SIZE
+    screen_row = (pixel_y - BOARD_ORIGIN_Y) // CELL_SIZE
+    ## the mapping is its own inverse — flipping twice returns to grid coords.
+    return _grid_to_screen(
+        side_to_move=side_to_move,
+        rank_index=screen_row,
+        file_index=screen_col,
+    )
 
 
 def _uci_to_grid_cell(
@@ -204,25 +237,30 @@ def _draw_frame(
     *,
     screen: pygame.Surface,
     state: _GuiState,
-    piece_font: pygame.font.Font,
+    icon_font: pygame.font.Font,
+    letter_font: pygame.font.Font,
     text_font: pygame.font.Font,
 ) -> None:
     screen.fill(COLOUR_BACKGROUND)
+    active_piece_font = letter_font if state.use_letter_pieces else icon_font
     display_grid, last_move = _grid_to_display(state=state)
     _draw_board(
         screen=screen,
         grid=display_grid,
-        piece_font=piece_font,
+        piece_font=active_piece_font,
         last_move=last_move,
+        use_letters=state.use_letter_pieces,
+        side_to_move=state.side_to_move,
     )
     _draw_board_labels(
         screen=screen,
         text_font=text_font,
+        side_to_move=state.side_to_move,
     )
     _draw_palette(
         screen=screen,
         state=state,
-        piece_font=piece_font,
+        piece_font=active_piece_font,
         text_font=text_font,
     )
     _draw_controls(
@@ -243,13 +281,20 @@ def _draw_board(
     grid: encode_position.Grid,
     piece_font: pygame.font.Font,
     last_move: str | None,
+    use_letters: bool,
+    side_to_move: encode_position.Side,
 ) -> None:
     highlight_cells = _highlight_cells_for(last_move=last_move)
     for rank_index, row in enumerate(grid):
         for file_index, cell in enumerate(row):
+            screen_row, screen_col = _grid_to_screen(
+                side_to_move=side_to_move,
+                rank_index=rank_index,
+                file_index=file_index,
+            )
             cell_rect = pygame.Rect(
-                BOARD_ORIGIN_X + file_index * CELL_SIZE,
-                BOARD_ORIGIN_Y + rank_index * CELL_SIZE,
+                BOARD_ORIGIN_X + screen_col * CELL_SIZE,
+                BOARD_ORIGIN_Y + screen_row * CELL_SIZE,
                 CELL_SIZE,
                 CELL_SIZE,
             )
@@ -269,6 +314,7 @@ def _draw_board(
                 rect=cell_rect,
                 cell=cell,
                 piece_font=piece_font,
+                use_letters=use_letters,
             )
 
 
@@ -290,6 +336,7 @@ def _draw_board_labels(
     *,
     screen: pygame.Surface,
     text_font: pygame.font.Font,
+    side_to_move: encode_position.Side,
 ) -> None:
     """Draw file letters above/below and rank numbers left/right of the board."""
     top_y = BOARD_ORIGIN_Y - LABEL_GUTTER // 2
@@ -298,7 +345,12 @@ def _draw_board_labels(
     right_x = BOARD_ORIGIN_X + BOARD_PIXELS + LABEL_GUTTER // 2
     for file_index in range(encode_position.GRID_SIZE):
         file_letter = chr(ord("a") + file_index)
-        centre_x = BOARD_ORIGIN_X + file_index * CELL_SIZE + CELL_SIZE // 2
+        _, screen_col = _grid_to_screen(
+            side_to_move=side_to_move,
+            rank_index=0,
+            file_index=file_index,
+        )
+        centre_x = BOARD_ORIGIN_X + screen_col * CELL_SIZE + CELL_SIZE // 2
         _blit_label(
             screen=screen,
             text_font=text_font,
@@ -311,9 +363,14 @@ def _draw_board_labels(
             text=file_letter,
             centre=(centre_x, bottom_y),
         )
-    for rank_row in range(encode_position.GRID_SIZE):
-        rank_number = str(encode_position.GRID_SIZE - rank_row)
-        centre_y = BOARD_ORIGIN_Y + rank_row * CELL_SIZE + CELL_SIZE // 2
+    for rank_index in range(encode_position.GRID_SIZE):
+        rank_number = str(encode_position.GRID_SIZE - rank_index)
+        screen_row, _ = _grid_to_screen(
+            side_to_move=side_to_move,
+            rank_index=rank_index,
+            file_index=0,
+        )
+        centre_y = BOARD_ORIGIN_Y + screen_row * CELL_SIZE + CELL_SIZE // 2
         _blit_label(
             screen=screen,
             text_font=text_font,
@@ -383,10 +440,11 @@ def _draw_piece_glyph(
     rect: pygame.Rect,
     cell: str,
     piece_font: pygame.font.Font,
+    use_letters: bool,
 ) -> None:
-    glyph = _PIECE_GLYPHS.get(cell)
-    if glyph is None:
+    if cell not in _PIECE_GLYPHS:
         return
+    glyph = cell if use_letters else _PIECE_GLYPHS[cell]
     is_white_piece = cell.isupper()
     fill_colour = COLOUR_WHITE_PIECE if is_white_piece else COLOUR_BLACK_PIECE
     outline_colour = COLOUR_BLACK_PIECE if is_white_piece else COLOUR_WHITE_PIECE
@@ -442,6 +500,7 @@ def _draw_palette(
             is_selected=(character == state.selected_character),
             piece_font=piece_font,
             text_font=text_font,
+            use_letters=state.use_letter_pieces,
         )
 
 
@@ -453,6 +512,7 @@ def _draw_palette_cell(
     is_selected: bool,
     piece_font: pygame.font.Font,
     text_font: pygame.font.Font,
+    use_letters: bool,
 ) -> None:
     base_colour: Color
     if character == encode_position.WALL_CELL:
@@ -483,6 +543,7 @@ def _draw_palette_cell(
         rect=rect,
         cell=character,
         piece_font=piece_font,
+        use_letters=use_letters,
     )
 
 
@@ -516,12 +577,14 @@ def _build_button_specs(
 ) -> list[tuple[str, str, int]]:
     side_label = "side: white" if state.side_to_move == encode_position.Side.WHITE else "side: black"
     solve_label = "cancel" if _is_solving(state=state) else "SOLVE"
+    view_label = "letters" if state.use_letter_pieces else "icons"
     return [
         ("toggle_side", side_label, 110),
         ("mate_in_dec", "−", 36),
-        ("mate_in_show", f"mate in: {state.mate_in}", 110),
+        ("mate_in_show", f"mate in: {state.mate_in}", 100),
         ("mate_in_inc", "+", 36),
         ("solve", solve_label, 80),
+        ("toggle_view", view_label, 70),
         ("clear", "reset", 60),
         ("step_back", "<<", 48),
         ("step_forward", ">>", 48),
@@ -548,8 +611,13 @@ def _draw_status(
         STATUS_HEIGHT,
     )
     pygame.draw.rect(screen, COLOUR_PANEL, status_rect)
-    text_colour = COLOUR_STATUS_ERROR if state.is_error else COLOUR_STATUS_TEXT
-    label_surface = text_font.render(state.status_message, True, text_colour)
+    if _is_solving(state=state) and state.solve_progress is not None:
+        message = _format_progress_message(progress=state.solve_progress)
+        text_colour = COLOUR_STATUS_TEXT
+    else:
+        message = state.status_message
+        text_colour = COLOUR_STATUS_ERROR if state.is_error else COLOUR_STATUS_TEXT
+    label_surface = text_font.render(message, True, text_colour)
     label_rect = label_surface.get_rect(
         midleft=(status_rect.left + 12, status_rect.centery),
     )
@@ -567,7 +635,11 @@ def _handle_mouse_down(
 ) -> None:
     pixel_x, pixel_y = event.pos
     is_right_click = event.button == 3
-    cell = _grid_cell_at_pixel(pixel_x=pixel_x, pixel_y=pixel_y)
+    cell = _grid_cell_at_pixel(
+        pixel_x=pixel_x,
+        pixel_y=pixel_y,
+        side_to_move=state.side_to_move,
+    )
     if cell is not None:
         _on_board_click(state=state, cell=cell, is_right_click=is_right_click)
         return
@@ -628,6 +700,9 @@ def _on_control_click(
         state.status_message = "board reset."
         state.is_error = False
         return
+    if button_id == "toggle_view":
+        state.use_letter_pieces = not state.use_letter_pieces
+        return
     if button_id == "step_back":
         if state.principal_variation is not None and state.pv_step_index > 0:
             state.pv_step_index -= 1
@@ -650,6 +725,7 @@ def _start_solver_thread(
     *,
     state: _GuiState,
 ) -> None:
+    search_plies = 2 * state.mate_in - 1
     try:
         board = make_board.WallBoard.from_grid(
             state.grid,
@@ -660,13 +736,23 @@ def _start_solver_thread(
         state.pv_step_index = 0
         state.status_message = f"invalid position: {error}"
         state.is_error = True
+        if state.session_logger is not None:
+            state.session_logger.log_solve(
+                fen="<invalid>",
+                side_to_move=state.side_to_move.value,
+                mate_in_requested=state.mate_in,
+                search_plies=search_plies,
+                result=session_log.RESULT_INVALID_POSITION,
+                elapsed_seconds=0.0,
+                error_message=str(error),
+            )
         return
     state.cancel_event.clear()
     state.status_message = "thinking... (click cancel to stop)"
     state.is_error = False
     state.principal_variation = None
     state.pv_step_index = 0
-    search_plies = 2 * state.mate_in - 1
+    state.solve_progress = solve_puzzle.SearchProgress()
     state.solve_thread = threading.Thread(
         target=_solve_in_background,
         kwargs={
@@ -687,38 +773,166 @@ def _solve_in_background(
     plies: int,
     mate_in: int,
 ) -> None:
+    progress = state.solve_progress
+    start_time = time.monotonic()
     try:
         principal_variation = solve_puzzle.solve_mate_in(
             board=board,
             plies=plies,
             should_cancel=state.cancel_event.is_set,
+            progress=progress,
         )
     except Exception as error:  # noqa: BLE001 - defensive; thread must not crash silently
         state.principal_variation = None
         state.pv_step_index = 0
         state.status_message = f"solver crashed: {error}"
         state.is_error = True
+        _log_solve_outcome(
+            state=state,
+            board=board,
+            mate_in=mate_in,
+            plies=plies,
+            result=session_log.RESULT_ERROR,
+            elapsed_seconds=time.monotonic() - start_time,
+            principal_variation=None,
+            error_message=str(error),
+        )
         return
+    elapsed_seconds = time.monotonic() - start_time
     if state.cancel_event.is_set():
         state.principal_variation = None
         state.pv_step_index = 0
         state.status_message = "search cancelled."
         state.is_error = False
+        _log_solve_outcome(
+            state=state,
+            board=board,
+            mate_in=mate_in,
+            plies=plies,
+            result=session_log.RESULT_CANCELLED,
+            elapsed_seconds=elapsed_seconds,
+            principal_variation=None,
+        )
         return
     if principal_variation is None:
         state.principal_variation = None
         state.pv_step_index = 0
-        state.status_message = f"no forced mate in {mate_in} moves."
+        state.status_message = _format_no_mate_message(
+            mate_in=mate_in,
+            progress=progress,
+        )
         state.is_error = False
+        _log_solve_outcome(
+            state=state,
+            board=board,
+            mate_in=mate_in,
+            plies=plies,
+            result=session_log.RESULT_NO_MATE,
+            elapsed_seconds=elapsed_seconds,
+            principal_variation=None,
+        )
         return
     state.principal_variation = principal_variation
     state.pv_step_index = 0
     pv_text = " ".join(principal_variation)
     full_moves = (len(principal_variation) + 1) // 2
+    nodes_searched = progress.nodes if progress is not None else 0
     state.status_message = (
-        f"mate in {full_moves}: {pv_text}  |  use << / >> to step."
+        f"mate in {full_moves}: {pv_text}  |  {nodes_searched:,} nodes  |  use << / >> to step."
     )
     state.is_error = False
+    _log_solve_outcome(
+        state=state,
+        board=board,
+        mate_in=mate_in,
+        plies=plies,
+        result=session_log.RESULT_MATE_FOUND,
+        elapsed_seconds=elapsed_seconds,
+        principal_variation=principal_variation,
+    )
+
+
+def _log_solve_outcome(
+    *,
+    state: _GuiState,
+    board: make_board.WallBoard,
+    mate_in: int,
+    plies: int,
+    result: str,
+    elapsed_seconds: float,
+    principal_variation: list[str] | None,
+    error_message: str | None = None,
+) -> None:
+    if state.session_logger is None:
+        return
+    progress = state.solve_progress
+    state.session_logger.log_solve(
+        fen=board.fen,
+        side_to_move=state.side_to_move.value,
+        mate_in_requested=mate_in,
+        search_plies=plies,
+        result=result,
+        elapsed_seconds=elapsed_seconds,
+        principal_variation=principal_variation,
+        best_score=progress.best_score if progress is not None else None,
+        best_principal_variation=(
+            list(progress.best_principal_variation) if progress is not None else None
+        ),
+        nodes_searched=progress.nodes if progress is not None else 0,
+        completed_depth=progress.completed_depth if progress is not None else 0,
+        error_message=error_message,
+    )
+
+
+def _format_no_mate_message(
+    *,
+    mate_in: int,
+    progress: solve_puzzle.SearchProgress | None,
+) -> str:
+    """Compose the post-search "no mate" status, including the best line actually found."""
+    base = f"no forced mate in {mate_in} moves."
+    if progress is None or not progress.best_principal_variation:
+        return base
+    best_pv = " ".join(progress.best_principal_variation)
+    score = progress.best_score
+    score_text = _format_score(score=score)
+    return (
+        f"{base}  best (depth {progress.completed_depth}): {best_pv} [{score_text}]  |  "
+        f"{progress.nodes:,} nodes."
+    )
+
+
+def _format_score(
+    *,
+    score: int | None,
+) -> str:
+    if score is None:
+        return "?"
+    if score > solve_puzzle.MATE_THRESHOLD:
+        return f"M{solve_puzzle.MATE_SCORE - score}"
+    if score < -solve_puzzle.MATE_THRESHOLD:
+        return f"-M{solve_puzzle.MATE_SCORE + score}"
+    return f"{score:+d}"
+
+
+def _format_progress_message(
+    *,
+    progress: solve_puzzle.SearchProgress,
+) -> str:
+    """Build the live status line shown while the solver thread is running."""
+    parts: list[str] = [
+        f"thinking... depth {progress.current_depth}/{progress.target_depth}",
+        f"{progress.nodes:,} nodes",
+    ]
+    if progress.completed_depth > 0 and progress.best_principal_variation:
+        pv_preview = " ".join(progress.best_principal_variation[:6])
+        if len(progress.best_principal_variation) > 6:
+            pv_preview += " ..."
+        parts.append(
+            f"best (d{progress.completed_depth}): {pv_preview} [{_format_score(score=progress.best_score)}]"
+        )
+    parts.append("(click cancel to stop)")
+    return "  |  ".join(parts)
 
 
 def _reap_finished_solver_thread(
@@ -756,10 +970,13 @@ def launch() -> None:
     pygame.init()
     pygame.display.set_caption("ChessMate")
     screen = pygame.display.set_mode((WINDOW_WIDTH, WINDOW_HEIGHT))
-    piece_font = _load_bundled_font(size=CELL_SIZE - 10)
+    icon_font = _load_bundled_font(size=CELL_SIZE - 10)
+    letter_font = _load_bundled_font(size=_LETTER_FONT_SIZE)
     text_font = _load_bundled_font(size=14)
     clock = pygame.time.Clock()
     state = _make_initial_state()
+    state.session_logger = session_log.SessionLogger.create_default()
+    state.session_logger.log_session_start()
     while True:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
@@ -770,7 +987,8 @@ def launch() -> None:
         _draw_frame(
             screen=screen,
             state=state,
-            piece_font=piece_font,
+            icon_font=icon_font,
+            letter_font=letter_font,
             text_font=text_font,
         )
         pygame.display.flip()
