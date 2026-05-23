@@ -743,7 +743,7 @@ def _start_solver_thread(
                 side_to_move=state.side_to_move.value,
                 mate_in_requested=state.mate_in,
                 search_plies=search_plies,
-                result=session_log.RESULT_INVALID_POSITION,
+                result=session_log.SolveResult.INVALID_POSITION,
                 elapsed_seconds=0.0,
                 error_message=str(error),
             )
@@ -793,7 +793,7 @@ def _solve_in_background(
             board=board,
             mate_in=mate_in,
             plies=plies,
-            result=session_log.RESULT_ERROR,
+            result=session_log.SolveResult.ERROR,
             elapsed_seconds=time.monotonic() - start_time,
             principal_variation=None,
             error_message=str(error),
@@ -810,7 +810,7 @@ def _solve_in_background(
             board=board,
             mate_in=mate_in,
             plies=plies,
-            result=session_log.RESULT_CANCELLED,
+            result=session_log.SolveResult.CANCELLED,
             elapsed_seconds=elapsed_seconds,
             principal_variation=None,
         )
@@ -828,7 +828,7 @@ def _solve_in_background(
             board=board,
             mate_in=mate_in,
             plies=plies,
-            result=session_log.RESULT_NO_MATE,
+            result=session_log.SolveResult.NO_MATE,
             elapsed_seconds=elapsed_seconds,
             principal_variation=None,
         )
@@ -847,7 +847,7 @@ def _solve_in_background(
         board=board,
         mate_in=mate_in,
         plies=plies,
-        result=session_log.RESULT_MATE_FOUND,
+        result=session_log.SolveResult.MATE_FOUND,
         elapsed_seconds=elapsed_seconds,
         principal_variation=principal_variation,
     )
@@ -859,7 +859,7 @@ def _log_solve_outcome(
     board: make_board.WallBoard,
     mate_in: int,
     plies: int,
-    result: str,
+    result: session_log.SolveResult,
     elapsed_seconds: float,
     principal_variation: list[str] | None,
     error_message: str | None = None,

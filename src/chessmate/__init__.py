@@ -16,6 +16,7 @@ from .render_board import render as render
 from .run_gui import launch as launch
 from .run_session import run_puzzle_session as run_puzzle_session
 from .session_log import SessionLogger as SessionLogger
+from .session_log import SolveResult as SolveResult
 from .solve_puzzle import MATE_SCORE as MATE_SCORE
 from .solve_puzzle import ensure_positive_plies as ensure_positive_plies
 from .solve_puzzle import solve_best_line as solve_best_line

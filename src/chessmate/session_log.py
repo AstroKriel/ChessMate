@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from dataclasses import field
 from datetime import datetime
 from datetime import timezone
+from enum import Enum
 from pathlib import Path
 from typing import Any
 
@@ -23,12 +24,18 @@ from typing import Any
 
 DEFAULT_LOG_FILENAME: str = "sessions.log"
 
-## solve outcome tags written to the `result` field.
-RESULT_MATE_FOUND: str = "mate_found"
-RESULT_NO_MATE: str = "no_mate"
-RESULT_CANCELLED: str = "cancelled"
-RESULT_INVALID_POSITION: str = "invalid_position"
-RESULT_ERROR: str = "error"
+##
+## === SOLVE RESULT
+##
+
+class SolveResult(str, Enum):
+    """Outcome tag written to the `result` field of a `solve` record."""
+
+    MATE_FOUND = "mate_found"
+    NO_MATE = "no_mate"
+    CANCELLED = "cancelled"
+    INVALID_POSITION = "invalid_position"
+    ERROR = "error"
 
 ##
 ## === SESSION LOGGER
@@ -69,7 +76,7 @@ class SessionLogger:
         side_to_move: str,
         mate_in_requested: int,
         search_plies: int,
-        result: str,
+        result: SolveResult,
         elapsed_seconds: float,
         principal_variation: list[str] | None = None,
         best_score: int | None = None,
