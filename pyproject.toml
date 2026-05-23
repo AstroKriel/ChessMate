@@ -1,14 +1,19 @@
 [project]
 name = "chessmate"
 version = "0.1.0"
-description = "Add your description here"
+description = "Chess puzzle solver for boards with static walls (missing squares)."
 readme = "README.md"
-authors = [
-    { name = "neco kriel", email = "necokriel@gmail.com" }
-]
+authors = [{ name = "neco kriel", email = "necokriel@gmail.com" }]
 requires-python = ">=3.13"
 dependencies = [
-    "chess>=1.11.2",
+    "pyffish>=0.0.89",
+    "pygame-ce>=2.5.7",
+]
+
+[dependency-groups]
+dev = [
+    "basedpyright>=1.20.0",
+    "pytest>=8.3.0",
 ]
 
 [build-system]
@@ -17,3 +22,27 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/chessmate"]
+
+[tool.pyright]
+include = ["src", "utests"]
+extraPaths = ["src"]
+
+## --- rules to enforce
+reportMissingImports = true
+reportMissingTypeStubs = false  ## pyffish ships no stubs
+
+## --- rules to suppress
+reportUnknownMemberType = "none"  ## cascade from untyped pyffish
+reportUnknownVariableType = "none"  ## cascade from untyped pyffish
+reportUnknownArgumentType = "none"  ## cascade from untyped pyffish
+reportAny = "none"  ## noisy cascade of the above
+reportExplicitAny = "none"  ## pyffish return types include Any
+reportImplicitOverride = "none"  ## too verbose to require @override on every override
+reportUnusedCallResult = "none"  ## ensure_*/check_* are called for side effects
+reportPrivateUsage = "none"  ## tests legitimately access private members
+reportImportCycles = "none"  ## re-exports in __init__.py create benign static cycles
+reportUnnecessaryComparison = "none"  ## pygame stubs disagree with runtime nullability
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["utests"]

@@ -1,29 +1,24 @@
-import chess
-from chessmate import game
+## { SCRIPT
 
+##
+## === DEPENDENCIES
+##
 
-def main():
-  board = [
-    [ "#", "#", "#", "#", "#", "#", "#", "#" ],
-    [ "#", "#", "#", "#", "#", "#", "#", "#" ],
-    [ "#", "#", "#", "#", "#", "#", "#", "#" ],
-    [ "-", "n", "b", "-", "k", "#", "#", "#" ],
-    [ "p", "p", "p", "p", "p", "#", "#", "#" ],
-    [ "-", "-", "-", "-", "-", "#", "#", "#" ],
-    [ "P", "P", "P", "P", "P", "#", "#", "#" ],
-    [ "R", "N", "B", "Q", "K", "#", "#", "#" ],
-  ]
-  mode = input("Choose mode: (play/solve): ").strip().lower()
-  if mode == "play":
-    color = input("Play as (w/b): ").lower()
-    human_color = chess.WHITE if color == "w" else chess.BLACK
-  else: human_color = None
-  chess_game = game.ChessGame(board, human_color, mode)
-  chess_game.play()
+## local
+from chessmate import run_gui
 
+##
+## === PROGRAM MAIN
+##
+
+def main() -> None:
+    run_gui.launch()
+
+##
+## === ENTRY POINT
+##
 
 if __name__ == "__main__":
-  main()
+    main()
 
-
-## end
+## } SCRIPT
