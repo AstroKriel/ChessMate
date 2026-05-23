@@ -49,7 +49,7 @@ _BOUND_LOWER: int = +1  # search failed high (beta cutoff); stored score is a lo
 class SearchProgress:
     """
     Mutable progress snapshot, updated by the solver thread and readable by an
-    observer (e.g. the GUI) without locking — int and list slot writes are
+    observer (e.g. the GUI) without locking; int and list slot writes are
     atomic under the CPython GIL, so transient skew is harmless for display.
     """
     target_depth: int = 0  # the deepest depth this search will reach
@@ -125,7 +125,7 @@ def solve_best_line(
     Run iterative-deepening alpha-beta negamax up to `depth` plies; return
     `(score, principal_variation)` from the side-to-move's perspective. On
     cancellation, returns the best result from the deepest fully-completed
-    depth — or `(0, [])` if no depth completed before cancellation.
+    depth, or `(0, [])` if no depth completed before cancellation.
     """
     ensure_positive_plies(plies=depth)
     return _iterative_deepening(
@@ -178,7 +178,7 @@ def _iterative_deepening(
             progress.completed_depth = depth
             progress.best_score = score
             progress.best_principal_variation = principal_variation
-        ## bail out as soon as a forced mate within `depth` plies is found —
+        ## bail out as soon as a forced mate within `depth` plies is found;
         ## deeper searches cannot improve on it.
         if score >= MATE_SCORE - depth:
             return best_score, best_principal_variation

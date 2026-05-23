@@ -48,7 +48,7 @@ class SessionLogger:
 
     Each record is one JSON object per line. Writes are guarded by a lock so
     concurrent appends from the solver thread and the UI thread don't interleave.
-    Failures to write are reported on stderr and swallowed — the log is a
+    Failures to write are reported on stderr and swallowed; the log is a
     debugging aid, never load-bearing.
     """
 
@@ -124,7 +124,7 @@ class SessionLogger:
                 with self.log_path.open("a", encoding="utf-8") as log_file:
                     log_file.write(line)
         except OSError as error:
-            ## the log is a debugging convenience — never crash the app over it.
+            ## the log is a debugging convenience; never crash the app over it.
             print(
                 f"[chessmate] failed to write session log {self.log_path}: {error}",
                 file=sys.stderr,

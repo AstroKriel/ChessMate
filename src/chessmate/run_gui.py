@@ -89,7 +89,7 @@ _PIECE_GLYPHS: dict[str, str] = {
     "p": "♟",
 }
 
-## --- palette layout: 6 rows × 2 columns of pieces, then walls and empty
+## --- palette layout: 6 rows x 2 columns of pieces, then walls and empty
 _PALETTE_CHARACTERS: list[str] = [
     "K", "k",
     "Q", "q",
@@ -163,9 +163,9 @@ def _grid_to_screen(
     file_index: int,
 ) -> tuple[int, int]:
     """
-    Convert grid (rank_index, file_index) — where rank_index 0 is rank 8 and
-    file_index 0 is file `a` — into on-screen (row, col). When black is to
-    move, the board flips 180° so the mover's first rank is at the bottom.
+    Convert grid (rank_index, file_index), where rank_index 0 is rank 8 and
+    file_index 0 is file `a`, into on-screen (row, col). When black is to
+    move, the board flips 180 degrees so the mover's first rank is at the bottom.
     """
     if side_to_move == encode_position.Side.BLACK:
         return (
@@ -187,7 +187,7 @@ def _grid_cell_at_pixel(
         return None
     screen_col = (pixel_x - BOARD_ORIGIN_X) // CELL_SIZE
     screen_row = (pixel_y - BOARD_ORIGIN_Y) // CELL_SIZE
-    ## the mapping is its own inverse — flipping twice returns to grid coords.
+    ## the mapping is its own inverse; flipping twice returns to grid coords.
     return _grid_to_screen(
         side_to_move=side_to_move,
         rank_index=screen_row,
@@ -520,10 +520,10 @@ def _draw_palette_cell(
     elif character == encode_position.EMPTY_CELL:
         base_colour = COLOUR_PANEL
     elif character.isupper():
-        ## white piece on a dark cell — the white glyph reads as "white piece"
+        ## white piece on a dark cell; the white glyph reads as "white piece"
         base_colour = COLOUR_DARK_SQUARE
     else:
-        ## black piece on a light cell — the black glyph reads as "black piece"
+        ## black piece on a light cell; the black glyph reads as "black piece"
         base_colour = COLOUR_LIGHT_SQUARE
     pygame.draw.rect(screen, base_colour, rect)
     if is_selected:
