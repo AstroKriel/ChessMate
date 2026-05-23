@@ -1,13 +1,5 @@
 ## { MODULE
 
-"""
-Append-only JSONL session log for solver invocations.
-
-One JSON record per line; each record carries a `session_id` shared across the
-records emitted by a single GUI launch. Used for post-mortem inspection of
-what positions were posed and what the solver returned.
-"""
-
 ##
 ## === DEPENDENCIES
 ##
