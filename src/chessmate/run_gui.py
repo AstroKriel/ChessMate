@@ -163,11 +163,7 @@ def _grid_to_screen(
     rank_index: int,
     file_index: int,
 ) -> tuple[int, int]:
-    """
-    Convert grid (rank_index, file_index), where rank_index 0 is rank 8 and
-    file_index 0 is file `a`, into on-screen (row, col). When black is to
-    move, the board flips 180 degrees so the mover's first rank is at the bottom.
-    """
+    """Map grid (rank_index, file_index) to on-screen (row, col); rotates 180 degrees when black is to move so the mover's first rank sits at the bottom."""
     if side_to_move == encode_position.Side.BLACK:
         return (
             encode_position.GRID_SIZE - 1 - rank_index,

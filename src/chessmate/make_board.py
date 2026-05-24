@@ -39,17 +39,10 @@ class WallBoard:
     """
     An 8x8 chess position with static walls baked into the FEN.
 
-    Walls are squares that no piece can occupy or pass through; they are encoded
-    as `*` characters in the FEN and never change during play. All move generation,
-    check detection, and terminal-state queries delegate to Fairy-Stockfish via
-    pyffish under the registered `wallchess` variant.
-
-    Fields
-    ---
-    - `fen`:
-        Fairy-Stockfish extended FEN. Walls appear as `*` in the board portion;
-        the side-to-move, castling, en-passant, and move-clock fields follow the
-        standard chess FEN convention.
+    Walls are squares that no piece can occupy or pass through, encoded as `*`
+    characters in the FEN and unchanged during play; move generation, check
+    detection, and terminal-state queries delegate to Fairy-Stockfish via pyffish
+    under the registered `wallchess` variant.
     """
 
     fen: str
@@ -61,7 +54,6 @@ class WallBoard:
 
     @cached_property
     def side_to_move(self) -> encode_position.Side:
-        """Side whose turn it is to move."""
         _, side = encode_position.decode_fen_to_grid(fen=self.fen)
         return side
 
@@ -103,7 +95,7 @@ class WallBoard:
         self,
         move: str,
     ) -> "WallBoard":
-        """Return a new board with `move` (UCI string) played from this position."""
+        """Return a new board with `move` played from this position."""
         new_fen = pyffish.get_fen(
             register_variant.WALL_VARIANT_NAME,
             self.fen,

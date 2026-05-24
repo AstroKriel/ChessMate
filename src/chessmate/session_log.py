@@ -43,14 +43,7 @@ class SolveResult(str, Enum):
 
 @dataclass
 class SessionLogger:
-    """
-    Append JSON-lines records to a session log file.
-
-    Each record is one JSON object per line. Writes are guarded by a lock so
-    concurrent appends from the solver thread and the UI thread don't interleave.
-    Failures to write are reported on stderr and swallowed; the log is a
-    debugging aid, never load-bearing.
-    """
+    """Append JSON-lines records to a session log file; writes are lock-guarded so solver and UI threads don't interleave, and IO failures are reported to stderr then swallowed since the log is a debugging aid, never load-bearing."""
 
     log_path: Path
     session_id: str = field(default_factory=lambda: secrets.token_hex(4))

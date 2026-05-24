@@ -94,14 +94,7 @@ def solve_mate_in(
     should_cancel: Callable[[], bool] | None = None,
     progress: SearchProgress | None = None,
 ) -> list[str] | None:
-    """
-    Search for a forced mate within `plies` half-moves.
-
-    Returns the principal variation (a list of UCI moves) when a forced mate
-    exists for the side to move; returns `None` when no forced mate is found
-    within the budget or when `should_cancel` returns `True` before any depth
-    completes.
-    """
+    """Return the principal variation of a forced mate within `plies`, or `None` if none exists or cancellation fires before any depth completes."""
     ensure_positive_plies(plies=plies)
     score, principal_variation = _iterative_deepening(
         board=board,
@@ -121,12 +114,7 @@ def solve_best_line(
     should_cancel: Callable[[], bool] | None = None,
     progress: SearchProgress | None = None,
 ) -> tuple[int, list[str]]:
-    """
-    Run iterative-deepening alpha-beta negamax up to `depth` plies; return
-    `(score, principal_variation)` from the side-to-move's perspective. On
-    cancellation, returns the best result from the deepest fully-completed
-    depth, or `(0, [])` if no depth completed before cancellation.
-    """
+    """Search to `depth` plies and return `(score, principal_variation)` from the side-to-move's perspective; on cancellation, returns the best result from the deepest completed depth, or `(0, [])` if cancellation fires first."""
     ensure_positive_plies(plies=depth)
     return _iterative_deepening(
         board=board,
@@ -334,11 +322,7 @@ def _order_moves(
     moves: tuple[str, ...],
     tt_best_move: str | None,
 ) -> list[str]:
-    """
-    Sort `moves` so the most promising are tried first: the TT-best move (if
-    any), then captures by descending captured-piece value, then quiet moves.
-    Better ordering means more alpha-beta cutoffs.
-    """
+    """Sort `moves` most-promising-first: TT-best move, then captures by descending victim value, then quiet moves."""
     grid = board.as_grid()
     is_white_to_move = board.side_to_move == encode_position.Side.WHITE
     def move_priority(move: str) -> int:
