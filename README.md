@@ -140,7 +140,7 @@ ChessMate/
 │       ├── render_board.py       # ANSI terminal renderer (used by `run_session.py`)
 │       ├── run_session.py        # scripted CLI session (no GUI) for batch use
 │       ├── run_gui.py            # pygame puzzle editor and mate solver UI
-│       ├── session_log.py        # append-only JSONL session log
+│       ├── log_session.py        # append-only JSONL session log
 │       └── fonts/                # bundled DejaVu Sans (covers Unicode chess glyphs)
 ├── utests/                       # unit tests
 ├── main.py                       # entrypoint; `uv run main.py` launches the GUI

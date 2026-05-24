@@ -19,7 +19,7 @@ import pygame
 ## local
 from . import encode_position
 from . import make_board
-from . import session_log
+from . import log_session
 from . import solve_puzzle
 
 ##
@@ -128,7 +128,7 @@ class _GuiState:
     solve_thread: threading.Thread | None = None
     cancel_event: threading.Event = field(default_factory=threading.Event)
     solve_progress: solve_puzzle.SearchProgress | None = None
-    session_logger: session_log.SessionLogger | None = None
+    session_logger: log_session.SessionLogger | None = None
     button_rects: dict[str, Rect] = field(default_factory=dict)
     palette_rects: dict[str, Rect] = field(default_factory=dict)
 
@@ -739,7 +739,7 @@ def _start_solver_thread(
                 side_to_move=state.side_to_move.value,
                 mate_in_requested=state.mate_in,
                 search_plies=search_plies,
-                result=session_log.SolveResult.INVALID_POSITION,
+                result=log_session.SolveResult.INVALID_POSITION,
                 elapsed_seconds=0.0,
                 error_message=str(error),
             )
@@ -789,7 +789,7 @@ def _solve_in_background(
             board=board,
             mate_in=mate_in,
             plies=plies,
-            result=session_log.SolveResult.ERROR,
+            result=log_session.SolveResult.ERROR,
             elapsed_seconds=time.monotonic() - start_time,
             principal_variation=None,
             error_message=str(error),
@@ -806,7 +806,7 @@ def _solve_in_background(
             board=board,
             mate_in=mate_in,
             plies=plies,
-            result=session_log.SolveResult.CANCELLED,
+            result=log_session.SolveResult.CANCELLED,
             elapsed_seconds=elapsed_seconds,
             principal_variation=None,
         )
@@ -824,7 +824,7 @@ def _solve_in_background(
             board=board,
             mate_in=mate_in,
             plies=plies,
-            result=session_log.SolveResult.NO_MATE,
+            result=log_session.SolveResult.NO_MATE,
             elapsed_seconds=elapsed_seconds,
             principal_variation=None,
         )
@@ -843,7 +843,7 @@ def _solve_in_background(
         board=board,
         mate_in=mate_in,
         plies=plies,
-        result=session_log.SolveResult.MATE_FOUND,
+        result=log_session.SolveResult.MATE_FOUND,
         elapsed_seconds=elapsed_seconds,
         principal_variation=principal_variation,
     )
@@ -855,7 +855,7 @@ def _log_solve_outcome(
     board: make_board.WallBoard,
     mate_in: int,
     plies: int,
-    result: session_log.SolveResult,
+    result: log_session.SolveResult,
     elapsed_seconds: float,
     principal_variation: list[str] | None,
     error_message: str | None = None,
@@ -972,7 +972,7 @@ def launch() -> None:
     text_font = _load_bundled_font(size=14)
     clock = pygame.time.Clock()
     state = _make_initial_state()
-    state.session_logger = session_log.SessionLogger.create_default()
+    state.session_logger = log_session.SessionLogger.create_default()
     state.session_logger.log_session_start()
     while True:
         for event in pygame.event.get():
