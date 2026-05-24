@@ -40,7 +40,6 @@ reportExplicitAny = "none"  # pyffish return types include Any
 reportImplicitOverride = "none"  # too verbose to require @override on every override
 reportUnusedCallResult = "none"  # ensure_*/check_* are called for side effects
 reportPrivateUsage = "none"  # tests legitimately access private members
-reportImportCycles = "none"  # re-exports in __init__.py create benign static cycles
 reportUnnecessaryComparison = "none"  # pygame stubs disagree with runtime nullability
 
 [tool.pytest.ini_options]
